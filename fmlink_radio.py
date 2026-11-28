@@ -199,6 +199,9 @@ def make_player(station, abort=None):
     return play
 
 
+TX_THREAD = 'radio-tx'
+
+
 class RadioTransport:
     """SimClient look-alike over a radio. on_burst(pcm16 bytes) is called on
     loop's thread for each incoming burst."""
@@ -244,8 +247,8 @@ class RadioTransport:
 
     async def connect(self):
         self.connected = True
-        for target in (self._rx_loop, self._tx_loop):
-            t = threading.Thread(target=target, daemon=True)
+        for name, target in (('radio-rx', self._rx_loop), (TX_THREAD, self._tx_loop)):
+            t = threading.Thread(target=target, name=name, daemon=True)
             t.start()
             self._threads.append(t)
         return self
@@ -256,7 +259,12 @@ class RadioTransport:
     def close(self):
         self.connected = False
         self._stop.set()
+        self._abort_tx.set()        # a burst on the air is cut short and PTT released
         self._tx_queue.put(None)
+        for thread in self._threads:
+            if thread.name == TX_THREAD:
+                thread.join(timeout=2.0)
+        ptt_play.release_all()
 
     def ptt_reset(self, ptt_port, ptt_line):
         """Force PTT released and clear this transport's own 'transmitting'
@@ -366,6 +374,8 @@ class RadioTransport:
                 return
             self._tx_busy = True
             self._abort_tx.clear()   # a stale abort from before this burst existed mustn't kill it
+            if self._stop.is_set():  # closing: nothing more goes on the air
+                return
             x = audio.pcm16_to_audio(pcm)
             peak = np.abs(x).max()
             if peak > 0:

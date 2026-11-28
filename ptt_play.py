@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Key a radio's PTT over a serial line, play a WAV through its audio
-interface, release PTT. Standalone (stdlib + pyserial) so radio_link_test.py
+"""Key a radio's PTT (a serial line, or a CM108 sound chip's GPIO pin),
+play a WAV through its audio interface, release PTT. Standalone (stdlib + pyserial) so radio_link_test.py
 can copy it to a remote station and run it there.
 
   ptt_play.py --wav tx.wav --device hw:AllInOneCable,0 --ptt-port /dev/ttyACM0 --ptt-line dtr
+  ptt_play.py --wav tx.wav --device plughw:Device,0 --ptt-port /dev/hidraw0 --ptt-line cm108
 
 THIS TRANSMITS. PTT is always released, even on error or Ctrl-C.
 """
 import argparse
+import atexit
 import math
 import os
 import struct
@@ -26,6 +28,43 @@ VOX_PREROLL_AMPLITUDE = 0.5  # own lead-in (silence) to have any chance of being
                             # Splitting the difference - still needs an
                             # on-air check both ways (quiet enough, keys
                             # every time).
+
+CM108_PTT_GPIO = 3          # the pin CM108-style interfaces (TOADs, ...) wire to PTT
+
+# CM108 ports keyed right now. Closing a serial port drops its lines, but a
+# GPIO pin stays set after the process is gone unless something clears it.
+_cm108_keyed = set()
+
+
+def _cm108_set(port, keyed):
+    """Set or clear the PTT GPIO through the chip's hidraw device: report
+    number, then the HID output report (mode, GPIO values, GPIO direction
+    mask, unused)."""
+    bit = 1 << (CM108_PTT_GPIO - 1)
+    report = bytes([0, 0, bit if keyed else 0, bit, 0])
+    if keyed:
+        _cm108_keyed.add(port)      # first, so an interrupted write is still released
+    fd = os.open(port, os.O_WRONLY)
+    try:
+        if os.write(fd, report) != len(report):
+            raise OSError(f"short write to {port}")
+    finally:
+        os.close(fd)
+    if not keyed:
+        _cm108_keyed.discard(port)
+
+
+def release_all():
+    """Release every CM108 PTT this process still has keyed - for exit
+    paths that skip key_and_play()'s own release."""
+    for port in list(_cm108_keyed):
+        try:
+            _cm108_set(port, False)
+        except OSError as exc:
+            print(f"warning: could not release PTT on {port}: {exc}")
+
+
+atexit.register(release_all)
 
 
 def _vox_preroll_wav(src_path, out_path, seconds=VOX_PREROLL_S, hz=VOX_PREROLL_HZ,
@@ -57,6 +96,9 @@ def release(ptt_port, ptt_line):
     ptt_port. Raises if the port can't be opened (e.g. the radio is still
     unplugged)."""
     if ptt_line == 'vox' or not ptt_port:
+        return
+    if ptt_line == 'cm108':
+        _cm108_set(ptt_port, False)
         return
     import serial
     ptt = serial.Serial(ptt_port, 9600, dsrdtr=False, rtscts=False)
@@ -105,6 +147,15 @@ def key_and_play(wav, device, ptt_port, ptt_line, key_delay=0.2, abort=None):
             _vox_preroll_wav(wav, preroll_wav)
             _run_aplay(['aplay', '-q', '-D', device, preroll_wav], abort)
         return
+    if ptt_line == 'cm108':
+        try:
+            _cm108_set(ptt_port, True)
+            time.sleep(key_delay)
+            _run_aplay(['aplay', '-q', '-D', device, wav], abort)
+            time.sleep(0.1)
+        finally:
+            _cm108_set(ptt_port, False)
+        return
     import serial
     ptt = serial.Serial(ptt_port, 9600, dsrdtr=False, rtscts=False)
     ptt.dtr = False
@@ -125,7 +176,7 @@ def main():
     p.add_argument('--wav', required=True)
     p.add_argument('--device', required=True, help='ALSA playback device')
     p.add_argument('--ptt-port', help='not needed with --ptt-line vox')
-    p.add_argument('--ptt-line', choices=('dtr', 'rts', 'vox'), required=True)
+    p.add_argument('--ptt-line', choices=('dtr', 'rts', 'cm108', 'vox'), required=True)
     p.add_argument('--key-delay', type=float, default=0.2, help='seconds between PTT and audio')
     a = p.parse_args()
     key_and_play(a.wav, a.device, a.ptt_port, a.ptt_line, a.key_delay)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Find the radio interfaces (AIOC, Digirig, ...) attached to this computer
+"""Find the radio interfaces (AIOC, Digirig, TOADs, ...) attached to this computer
 and to the other computers listed in stations.toml, and describe each as a
-station: where it is, its ALSA audio device and its PTT serial port.
+station: where it is, its ALSA audio device and its PTT port.
 
   ./radio_stations.py          # list what's detected
 
@@ -24,13 +24,28 @@ LOCAL = 'localhost'
 # no CM108-style GPIO on its HID endpoint either - see RADIO_SETUP.md), just
 # 'ptt_line': 'vox' and no 'serial' entry. The radio keys itself off the
 # transmitted audio, so there's nothing for this software to assert/release.
+# An interface that keys through its sound chip's GPIO (ptt_line 'cm108') has
+# a 'hid_id' (USB vendor, product) instead of 'serial': its PTT port is the
+# /dev/hidraw* node of the same USB device as the sound card. Its card name is
+# generic, so it's only detected when that HID device is there too.
 PROFILES = {
     'aioc': {'card_id': 'AllInOneCable', 'serial': re.compile(r'AIOC', re.I), 'ptt_line': 'dtr'},
     'digirig': {'card_name': 'USB PnP Sound Device', 'serial': re.compile(r'CP210', re.I),
                 'ptt_line': 'rts'},
     'signalink': {'card_name': 'USB Audio CODEC', 'ptt_line': 'vox'},
+    'toads': {'card_name': 'USB Audio Device', 'hid_id': (0x0d8c, 0x0012), 'ptt_line': 'cm108'},
 }
-SCAN_CMD = "arecord -l 2>/dev/null; echo ---; ls /dev/serial/by-id 2>/dev/null"
+# The last part lists each HID device and sound card with its USB device's
+# sysfs directory, which pairs a card with its own hidraw node.
+SCAN_CMD = """arecord -l 2>/dev/null; echo ---; ls /dev/serial/by-id 2>/dev/null; echo ---
+for h in /sys/class/hidraw/hidraw*; do
+  d=$(readlink -f "$h/device")
+  echo "hid ${h##*/} $(sed -n 's/^HID_ID=//p' "$d/uevent" 2>/dev/null) ${d%/*/*}"
+done
+for c in /sys/class/sound/card*; do
+  d=$(readlink -f "$c/device")
+  echo "card $(cat "$c/id" 2>/dev/null) ${d%/*}"
+done"""
 
 
 def is_local(host):
@@ -59,21 +74,37 @@ def _norm_card_name(name):
     return re.sub(r'\s+', ' ', name.strip()).lower()
 
 
+def _hid_ports(usb_text, hid_id):
+    """{ALSA card id: /dev/hidraw node} for the cards whose own USB device
+    also has a HID device with this (vendor, product)."""
+    suffix = f':{hid_id[0]:08X}:{hid_id[1]:08X}'
+    hids = {usb: f'/dev/{node}'
+            for node, ident, usb in re.findall(r'^hid (\S+) (\S+) (\S+)$', usb_text, re.M)
+            if ident.upper().endswith(suffix)}
+    return {card: hids[usb] for card, usb in re.findall(r'^card (\S+) (\S+)$', usb_text, re.M)
+            if usb in hids}
+
+
 def detect(host, overrides=None):
     """Stations on one computer (host LOCAL or an ssh name)."""
     overrides = overrides or {}
-    cards_text, _, serial_text = _run(host, SCAN_CMD).partition('---')
+    cards_text, serial_text, usb_text = (_run(host, SCAN_CMD).split('---') + ['', ''])[:3]
     cards = re.findall(r'^card \d+: (\S+) \[(.*?)\]', cards_text, re.M)
     ports = [p for p in serial_text.split() if p]
     found = []
     for name, prof in PROFILES.items():
+        hid_ports = _hid_ports(usb_text, prof['hid_id']) if 'hid_id' in prof else None
         card = next((cid for cid, cname in cards
-                     if cid == prof.get('card_id') or (prof.get('card_name') and
-                        _norm_card_name(cname) == _norm_card_name(prof['card_name']))), None)
+                     if (cid == prof.get('card_id') or (prof.get('card_name') and
+                         _norm_card_name(cname) == _norm_card_name(prof['card_name'])))
+                     and (hid_ports is None or cid in hid_ports)), None)
         if card is None:
             continue
-        port = next((f'/dev/serial/by-id/{p}' for p in ports
-                     if prof.get('serial') and prof['serial'].search(p)), None)
+        if hid_ports is not None:
+            port = hid_ports[card]
+        else:
+            port = next((f'/dev/serial/by-id/{p}' for p in ports
+                         if prof.get('serial') and prof['serial'].search(p)), None)
         st = {'name': name, 'host': host,
               # plughw: converts mono to the stereo some sound cards (the CM108) insist on
               'tx_device': f'plughw:CARD={card},DEV=0',

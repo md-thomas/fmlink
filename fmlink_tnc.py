@@ -209,7 +209,7 @@ def main():
     parser.add_argument('--radio', nargs='?', const='', default=None, metavar='INTERFACE',
                         help='use a real radio (aioc, digirig, ... - see radio_stations.py) instead '
                              'of the simulator')
-    parser.add_argument('--ptt-line', choices=('dtr', 'rts'), help="override the interface's PTT line")
+    parser.add_argument('--ptt-line', choices=('dtr', 'rts', 'cm108'), help="override the interface's PTT line")
     parser.add_argument('--tx-level', type=float, default=0.5, help='transmit audio level (default: 0.5)')
     parser.add_argument('--turnaround-ms', type=float, default=None,
                         help='with --radio: wait this long after a received burst before keying up '

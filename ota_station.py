@@ -97,6 +97,7 @@ from modulate import MODULATORS
 from demodulate import DEMODULATORS
 
 import fmlink_radio as radio
+import ptt_play
 import radio_stations
 
 try:
@@ -626,7 +627,7 @@ class Station:
                               "it keys off audio, not software; unplug it if it's stuck keyed")
         ok = self._sim.ptt_reset(iface.get('ptt_port'), iface.get('ptt_line'))
         self._log('[ptt reset] released' if ok else
-                   '[ptt reset] could not reach the serial port - check the radio is plugged in')
+                   '[ptt reset] could not reach the PTT port - check the radio is plugged in')
 
     def link_state(self):
         """The station's current setup, as a 'link' event carries it."""
@@ -2243,8 +2244,16 @@ async def connect_from_args(station, args):
         if args.ptt_line:
             st['ptt_line'] = args.ptt_line
         if not st['ptt_port'] and st['ptt_line'] != 'vox':
-            sys.exit(f"error: {st['name']} has no PTT serial port detected, so it can't transmit")
+            sys.exit(f"error: {st['name']} has no PTT port detected, so it can't transmit")
         turnaround_ms = getattr(args, 'turnaround_ms', None)
+        if st['ptt_line'] == 'cm108':
+            # Clears a pin left keyed by a killed run, and finds a permission
+            # problem now rather than at the first transmission.
+            try:
+                ptt_play.release(st['ptt_port'], st['ptt_line'])
+            except OSError as exc:
+                sys.exit(f"error: can't control PTT on {st['ptt_port']}: {exc} "
+                         f"(see RADIO_SETUP.md, 'PTT permission')")
         await station.connect_radio(st, args.tx_level,
                                     turnaround_s=None if turnaround_ms is None else turnaround_ms / 1000)
         return f"on air via {st['name']} (PTT {st['ptt_line'].upper()}, {st['rx_device']})"
@@ -2344,7 +2353,7 @@ def main():
     parser.add_argument('--no-log', action='store_true', help='do not write a session log')
     parser.add_argument('--tx-level', type=float, default=0.5,
                          help='with --radio: peak TX audio level into the radio, 0-1 (default 0.5)')
-    parser.add_argument('--ptt-line', choices=('dtr', 'rts', 'vox'),
+    parser.add_argument('--ptt-line', choices=('dtr', 'rts', 'cm108', 'vox'),
                          help="with --radio: override the interface's PTT line")
     parser.add_argument('--turnaround-ms', type=float, default=None,
                          help='with --radio: wait this long after a received burst before keying '
@@ -2458,6 +2467,7 @@ def main():
             pass  # not a real tty (e.g. piped input) - nothing to save/restore
 
     def _handle_sigint(signum, frame):
+        ptt_play.release_all()      # os._exit() skips atexit
         if saved_termios is not None:
             termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, saved_termios)
         os._exit(0)

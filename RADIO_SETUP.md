@@ -23,9 +23,10 @@ computer running Linux with this repo, `numpy`, `scipy` and `arecord`/`aplay`
 | **AIOC** (All-In-One-Cable, USB `1209:7388`) | USB sound card `AllInOneCable` | serial **DTR** | PTT port is `/dev/ttyACM*` |
 | **Digirig** (CM108 sound card + CP2102N serial) | USB sound card `USB PnP Sound Device` | serial **RTS** | stereo-only playback; its AGC must be turned off |
 | **SignaLink** (USB sound card, TI/Burr-Brown PCM2904) | USB sound card `USB Audio CODEC` | **VOX** | no serial port and no CM108-style GPIO on its HID endpoint either - the radio keys itself off the transmitted audio, so there's no PTT permission to set up |
+| **TOADs DI** (CM108-family sound chip, USB `0d8c:0012`) | USB sound card `USB Audio Device` | CM108 **GPIO3** | PTT port is `/dev/hidraw*`; needs the udev rule below. Another interface with the same card name and USB ID is detected as `toads` too |
 
-`./radio_stations.py` detects all three automatically by their USB IDs, so
-device numbers (`hw:1,0`, `ttyACM0`) can change without breaking anything.
+`./radio_stations.py` detects all four automatically, so
+device numbers (`hw:1,0`, `ttyACM0`, `hidraw4`) can change without breaking anything.
 
 What does **not** work:
 
@@ -55,6 +56,19 @@ Or, for the current plug-in only (resets when the adapter is replugged):
 ```
 sudo chmod a+rw /dev/ttyACM0        # AIOC; the Digirig is /dev/ttyUSB0
 ```
+
+**TOADs (CM108) PTT permission.** `/dev/hidraw*` is root-only. A udev rule
+gives the `plugdev` group access, now and after replugging:
+
+```
+echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", ATTRS{idProduct}=="0012", MODE="0660", GROUP="plugdev"' | sudo tee /etc/udev/rules.d/70-toads-ptt.rules
+sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
+```
+
+A GPIO pin, unlike a serial line, stays set if the program is killed outright
+(`kill -9`, `SIGTERM` outside the web interface, a closed terminal) while
+transmitting. Starting the station again releases it; so does unplugging the
+interface.
 
 Check the interface is found:
 
@@ -275,7 +289,7 @@ session summary.
   ~51 s. A transmission is capped at `--max-tx-s` (default 30 s; keep it
   under your radio's transmit time-out). `--no-batch` turns it off
   (BURST_BATCHING_PROPOSAL.md).
-- `--tx-level 0.5` is the default; `--ptt-line dtr|rts|vox` overrides the
+- `--tx-level 0.5` is the default; `--ptt-line dtr|rts|cm108|vox` overrides the
   interface's PTT line (`vox` just plays the audio - no line to drive); `-v`
   prints per-message detail.
 - The `mic` port carries modes 0-3 (mode 3, 2400 baud, on a 2000 Hz
