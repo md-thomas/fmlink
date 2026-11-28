@@ -66,11 +66,11 @@ def parse_args(argv=None):
     p.add_argument('--station-id', required=True, help="this station's callsign")
     p.add_argument('--dst', required=True, help="the peer station's callsign")
     p.add_argument('--radio', nargs='?', const='', default=None, metavar='INTERFACE',
-                   help='use a real radio (aioc, digirig, ... - see fmlink/radio_stations.py)')
+                   help='use a real radio (aioc, digirig, toads, ... - see fmlink/radio_stations.py)')
     p.add_argument('--sim-host', help='use the ota_sim simulator at this address instead '
                                       '(run it with --channel fm --port mic)')
     p.add_argument('--sim-port', type=int, default=9500)
-    p.add_argument('--ptt-line', choices=('dtr', 'rts', 'vox'), help="override the interface's PTT line")
+    p.add_argument('--ptt-line', choices=('dtr', 'rts', 'cm108', 'vox'), help="override the interface's PTT line")
     p.add_argument('--tx-level', type=float, default=0.5, help='transmit audio level (default 0.5)')
     p.add_argument('--turnaround-ms', type=float, default=None,
                    help='wait after receiving before keying up (default 600)')
