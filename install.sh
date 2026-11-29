@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # One-shot setup for a new FMlink station computer: system packages, the
 # sibling repos (fmlink, ota_sim), this repo's venv, PTT permission,
-# station.env, and (optionally) a systemd user service. See
-# GettingStarted.md for what each step does and how to do it by hand
-# instead. Safe to re-run (e.g. after a git pull) - it skips anything
+# station.env, and (optionally) a systemd user service - GettingStarted.md's
+# steps 1-4, 7 and 9 (5 and 6 need the radio connected, so they're left to
+# you). See GettingStarted.md for what each step does and how to do it by
+# hand instead. Safe to re-run (e.g. after a git pull) - it skips anything
 # already done.
 #
 # Verified 2026-11-07 re-run on two already-set-up stations (K0MDT-1,
@@ -40,17 +41,33 @@ fi
 .venv/bin/pip install -e '.[test]'
 
 echo
-echo "== 4. PTT permission (dialout group) =="
+echo "== 4. PTT permission =="
+# Set up for every interface type, so a different one can be plugged in
+# later: the AIOC/Digirig serial port is dialout's, and the TOADs' CM108
+# GPIO (/dev/hidraw*) gets plugdev access from a udev rule that matches
+# only its USB ID.
 NEEDS_RELOGIN=0
-if groups "$USER" | grep -qw dialout; then
-    echo "already in dialout"
+for group in dialout plugdev; do
+    if groups "$USER" | grep -qw "$group"; then
+        echo "already in $group"
+    else
+        sudo usermod -aG "$group" "$USER"
+        NEEDS_RELOGIN=1
+    fi
+done
+TOADS_RULE_FILE=/etc/udev/rules.d/70-toads-ptt.rules
+TOADS_RULE='SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", ATTRS{idProduct}=="0012", MODE="0660", GROUP="plugdev"'
+if [ -f "$TOADS_RULE_FILE" ] && grep -qxF "$TOADS_RULE" "$TOADS_RULE_FILE"; then
+    echo "TOADs PTT udev rule already installed"
 else
-    sudo usermod -aG dialout "$USER"
-    NEEDS_RELOGIN=1
+    echo "$TOADS_RULE" | sudo tee "$TOADS_RULE_FILE" > /dev/null
+    sudo udevadm control --reload
+    sudo udevadm trigger --subsystem-match=hidraw
+    echo "Installed the TOADs PTT udev rule: $TOADS_RULE_FILE"
 fi
 
 echo
-echo "== 5. station.env =="
+echo "== 7. station.env =="
 CALLSIGN_RE='^[A-Za-z0-9/.-]{1,9}$'
 if [ -f station.env ]; then
     echo "station.env already exists - leaving it alone"
@@ -81,7 +98,7 @@ else
 fi
 
 echo
-echo "== 6. systemd user service (optional) =="
+echo "== 9. systemd user service (optional) =="
 SERVICE_FILE="$HOME/.config/systemd/user/fmlink-station.service"
 SERVICE_INSTALLED=0
 if [ -f "$SERVICE_FILE" ]; then
@@ -106,8 +123,10 @@ fi
 echo
 echo "================================================================"
 echo "Setup done."
-[ "$NEEDS_RELOGIN" = 1 ] && echo "- Log out and back in for the dialout group (PTT) to take effect."
-echo "- Check the radio interface is found: $PARENT_DIR/fmlink/radio_stations.py"
+[ "$NEEDS_RELOGIN" = 1 ] && echo "- Log out and back in for the new groups (PTT permission) to take effect."
+echo "- Check the radio interface is found and keys (GettingStarted.md step 5):"
+echo "    $PARENT_DIR/fmlink/radio_stations.py"
+echo "- Set the receive level (step 6): $PARENT_DIR/fmlink/level_meter.py"
 if [ "$SERVICE_INSTALLED" = 1 ]; then
     echo "- Review station.env, then: systemctl --user restart fmlink-station"
 else
