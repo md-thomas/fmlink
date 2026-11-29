@@ -3,8 +3,13 @@
 *(Formerly OpenWave - renamed 2026-10-25.)*
 
 **Setting up a station on a new computer?** Start with
-[GettingStarted.md](https://github.com/md-thomas/fmlink_web/blob/main/GettingStarted.md)
-in fmlink_web (its `install.sh` does most of it).
+[GettingStarted.md](GettingStarted.md) (`web/install.sh` does most of it).
+
+This repo also holds the browser interface ([web/](web/README.md)) and a
+simulator-only desktop app ([ui/](ui/README.md)), which were the separate
+fmlink_web and fmlink_ui repos until 2026-11-29. The simulator is still
+its own repo, [ota_sim](https://github.com/md-thomas/ota_sim), checked out
+next to this one.
 
 This file explains what's actually in this repo and how the pieces fit
 together. FMlink is a link-layer/framing protocol (header, CRC, ACK,
@@ -140,8 +145,7 @@ takes settings changes while running (`update_settings()`, also the
 `/tx-level`, `/turnaround`, `/max-tx`, `/batch` commands) - what the web
 interface below is built on.
 
-**Web interface: [fmlink_web](../fmlink_web)** (a separate repo, next
-to this one)
+**Web interface: [web/](web/README.md)**
 Runs one station with a browser interface, opened from any computer or
 phone on the network: chat with delivery progress, the link's SNR over
 time, the constellation, the receive level and its history, every setting
@@ -573,11 +577,11 @@ setup and leveling, results and troubleshooting are in
 On the other computer swap the two callsigns. This transmits: use a clear
 frequency and low power. Each run writes a session log to `logs/`.
 
-Or run each station with its web page instead (from
-[fmlink_web](../fmlink_web), then open `http://<computer>:8080`):
+Or run each station with its web page instead (from [web/](web/README.md),
+then open `http://<computer>:8080`):
 
 ```
-cd ~/Projects/fmlink_web && ./run.sh --station-id K0MDT-1 --dst K0MDT-2 --radio
+cd ~/Projects/fmlink/web && ./run.sh --station-id K0MDT-1 --dst K0MDT-2 --radio
 ```
 
 ## Packet radio and Winlink: FMlink as a KISS TNC
@@ -1024,7 +1028,7 @@ Not yet handled on the audio path:
   would.
 - **The fading table stops at mode 2.** It was measured on the mic port
   only, so the data port's mode 3 is never picked on a fading link.
-- **The GUI** (`fmlink_ui`) has no `--phy audio` option yet.
+- **The desktop GUI** (`ui/`) has no `--phy audio` option yet.
 
 ### Known limitations
 

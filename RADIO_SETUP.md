@@ -242,14 +242,14 @@ The station keeps its sound card open, so stop it (Ctrl-C) before running
 resource busy". (The web interface below has its own live level meter, so
 it doesn't need stopping for that.)
 
-**From a browser:** the [fmlink_web](../fmlink_web) repo runs the same
+**From a browser:** the web interface ([web/](web/README.md)) runs the same
 station with a web page - chat, link SNR and constellation, the receive
 level with its history, settings changed while running, PTT and test-tone
 checks:
 
 ```
-cd ~/Projects/fmlink_web && ./run.sh --station-id K0MDT-1 --dst K0MDT-2 --radio --tx-level 0.6   # server1
-cd ~/Projects/fmlink_web && ./run.sh --station-id K0MDT-2 --dst K0MDT-1 --radio                 # lenovo
+cd ~/Projects/fmlink/web && ./run.sh --station-id K0MDT-1 --dst K0MDT-2 --radio --tx-level 0.6   # server1
+cd ~/Projects/fmlink/web && ./run.sh --station-id K0MDT-2 --dst K0MDT-1 --radio                 # lenovo
 ```
 
 then open `http://server1:8080` / `http://lenovo-laptop:8080` (or the IP

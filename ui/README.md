@@ -1,14 +1,14 @@
 # FMlink OTA Station GUI
 
-*(Formerly openwave_ui / open_wave_ui - renamed to FMlink 2026-10-25.)*
+*(Formerly the separate fmlink_ui repo, and before that openwave_ui /
+open_wave_ui; part of the fmlink repo since 2026-11-29.)*
 
 > For a station on **real radios**, or to use it from a phone or another
-> computer, see the browser interface in the sibling
-> [fmlink_web](../fmlink_web) repo. This desktop GUI talks to the
-> simulator only.
+> computer, see the browser interface in [web/](../web/README.md). This
+> desktop GUI talks to the simulator only.
 
-A `customtkinter` front end for `ota_station.py` (in the sibling `fmlink`
-repo): send/receive messages, pick a Waveform Mode and FEC preset, and watch
+A `customtkinter` front end for `ota_station.py` (in the fmlink repo, the
+folder above): send/receive messages, pick a Waveform Mode and FEC preset, and watch
 a live I/Q constellation with SNR/EVM readout while talking to a peer
 station through an `ota_sim` simulator relay.
 
@@ -21,24 +21,27 @@ the chat entry too).
 
 ## Setup
 
-Expects `fmlink` and `ota_sim` checked out as sibling directories next to
-this one (override with the `FMLINK_SRC`/`OTA_SIM_SRC` env vars if not):
+Lives in the fmlink repo's `ui/` folder and expects `ota_sim` checked out
+next to fmlink (override with the `FMLINK_SRC`/`OTA_SIM_SRC` env vars if
+not):
 
 ```
 Projects/
   fmlink/
+    ui/         <- here
   ota_sim/
-  fmlink_ui/    <- this repo
 ```
 
 ```bash
+cd ~/Projects/fmlink/ui
 python3 -m venv --system-site-packages .venv   # --system-site-packages picks up an existing editable ota_sim install
 .venv/bin/pip install -e .
 ```
 
 ## Run
 
-Start a simulator (from `fmlink`, or anywhere with `ota_sim` importable):
+Start a simulator (from `~/Projects/ota_sim`, or anywhere if `ota_sim` is
+pip-installed):
 
 ```bash
 python3 -m ota_sim.simulator --distance-km 5 --base-snr-db 15

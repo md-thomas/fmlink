@@ -7,3 +7,13 @@ __pycache__/
 *.egg-info/
 build/
 logs/
+
+# web/ (the browser interface) - each station's own settings, and npm's
+# install. The built page in web/frontend/dist/ IS committed.
+web/frontend/node_modules/
+web/station.env
+web/settings.json
+# ...and its HTML, which *.html above would otherwise hide
+!web/frontend/index.html
+!web/frontend/dist/index.html
+!web/fmlink_web/static/index.html

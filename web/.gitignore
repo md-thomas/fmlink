@@ -1,6 +1,0 @@
-.venv/
-__pycache__/
-*.egg-info/
-frontend/node_modules/
-station.env
-settings.json

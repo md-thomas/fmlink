@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # One-shot setup for a new FMlink station computer: system packages, the
-# sibling repos (fmlink, ota_sim), this repo's venv, PTT permission,
+# ota_sim checkout next to fmlink, the web interface's venv, PTT permission,
 # station.env, and (optionally) a systemd user service - GettingStarted.md's
 # steps 1-4, 7 and 9 (5 and 6 need the radio connected, so they're left to
-# you). See GettingStarted.md for what each step does and how to do it by
-# hand instead. Safe to re-run (e.g. after a git pull) - it skips anything
+# you). See GettingStarted.md (at the top of the fmlink repo) for what each
+# step does and how to do it by hand instead. Safe to re-run (e.g. after a git pull) - it skips anything
 # already done.
 #
 # Verified 2026-11-07 re-run on two already-set-up stations (K0MDT-1,
@@ -21,15 +21,14 @@ sudo apt-get update
 sudo apt-get install -y python3-venv python3-numpy python3-scipy python3-serial alsa-utils git
 
 echo
-echo "== 2. Sibling repos (fmlink, ota_sim) =="
-PARENT_DIR="$(dirname "$SCRIPT_DIR")"
-for repo in fmlink ota_sim; do
-    if [ -d "$PARENT_DIR/$repo" ]; then
-        echo "$repo: already at $PARENT_DIR/$repo"
-    else
-        git clone "https://github.com/md-thomas/$repo.git" "$PARENT_DIR/$repo"
-    fi
-done
+echo "== 2. ota_sim, next to fmlink =="
+FMLINK_DIR="$(dirname "$SCRIPT_DIR")"      # this script is fmlink/web/install.sh
+OTA_SIM_DIR="$(dirname "$FMLINK_DIR")/ota_sim"
+if [ -d "$OTA_SIM_DIR" ]; then
+    echo "ota_sim: already at $OTA_SIM_DIR"
+else
+    git clone https://github.com/md-thomas/ota_sim.git "$OTA_SIM_DIR"
+fi
 
 echo
 echo "== 3. Python venv =="
@@ -125,8 +124,8 @@ echo "================================================================"
 echo "Setup done."
 [ "$NEEDS_RELOGIN" = 1 ] && echo "- Log out and back in for the new groups (PTT permission) to take effect."
 echo "- Check the radio interface is found and keys (GettingStarted.md step 5):"
-echo "    $PARENT_DIR/fmlink/radio_stations.py"
-echo "- Set the receive level (step 6): $PARENT_DIR/fmlink/level_meter.py"
+echo "    $FMLINK_DIR/radio_stations.py"
+echo "- Set the receive level (step 6): $FMLINK_DIR/level_meter.py"
 if [ "$SERVICE_INSTALLED" = 1 ]; then
     echo "- Review station.env, then: systemctl --user restart fmlink-station"
 else

@@ -1,8 +1,9 @@
 # FMlink web interface
 
-*(Formerly openwave_web - renamed to FMlink 2026-10-25.)*
+*(Formerly the separate fmlink_web repo, and before that openwave_web;
+part of the fmlink repo since 2026-11-29.)*
 
-A browser interface for one [FMlink](../fmlink) station: chat with the
+A browser interface for one [FMlink](../README.md) station: chat with the
 peer station, watch the link live, and change settings while it runs. It
 runs on the station computer and is opened from any browser on the network,
 a phone included. Design and plan: [SCOPE.md](SCOPE.md).
@@ -24,21 +25,21 @@ carrier or a 1 kHz tone at the TX level, 1-5 s, each confirmed first).
 ## Setup
 
 Step by step on a new computer, radio checks included:
-[GettingStarted.md](GettingStarted.md) (or run `./install.sh`, which does
-most of it).
+[GettingStarted.md](../GettingStarted.md) (or run `./install.sh`, which
+does most of it).
 
-Expects `fmlink` and `ota_sim` checked out next to this repo (override
-with `FMLINK_SRC` / `OTA_SIM_SRC`):
+Lives in the fmlink repo's `web/` folder and expects `ota_sim` checked out
+next to fmlink (override with `FMLINK_SRC` / `OTA_SIM_SRC`):
 
 ```
 Projects/
   fmlink/
+    web/        <- here
   ota_sim/
-  fmlink_web/   <- this repo
 ```
 
 ```bash
-cd ~/Projects/fmlink_web
+cd ~/Projects/fmlink/web
 python3 -m venv --system-site-packages .venv   # reuses numpy/scipy and the installed ota_sim
 .venv/bin/pip install -e '.[test]'
 ```

@@ -2,8 +2,7 @@
 
 Setting up an FMlink station on a new computer, from a bare Linux install
 to a working web page. For more on leveling the audio, the results so far
-and troubleshooting on the air, see fmlink's
-[RADIO_SETUP.md](https://github.com/md-thomas/fmlink/blob/main/RADIO_SETUP.md).
+and troubleshooting on the air, see [RADIO_SETUP.md](RADIO_SETUP.md).
 
 > **A station transmits.** Use a clear frequency and low power, and run it
 > only where you are licensed to. Station identification and band-plan rules
@@ -24,7 +23,7 @@ and troubleshooting on the air, see fmlink's
   | SignaLink | VOX - keys itself from the audio | none |
 
   A laptop's headphone jack and Bluetooth KISS TNCs do not work - see
-  [RADIO_SETUP.md](https://github.com/md-thomas/fmlink/blob/main/RADIO_SETUP.md#what-you-need).
+  [RADIO_SETUP.md](RADIO_SETUP.md#what-you-need).
 - A network connection for the install (the station itself needs none,
   except to reach its web page).
 
@@ -33,14 +32,15 @@ against each other over the simulator (step 10).
 
 ## The quick way: install.sh
 
-Once you've cloned this repo (step 2 still has to happen by hand - it's
-what gets you `install.sh`), it does steps 1-4, 7 and 9 for you: system
-packages, the sibling repos, the venv, PTT permission for every interface
-type, `station.env`, and optionally the systemd service. Safe to re-run,
-e.g. after a `git pull`:
+Once you've cloned fmlink (step 2 still has to happen by hand - it's what
+gets you `install.sh`), it does steps 1-4, 7 and 9 for you: system
+packages, the `ota_sim` checkout, the venv, PTT permission for every
+interface type, `station.env`, and optionally the systemd service. Safe to
+re-run, e.g. after a `git pull`:
 
 ```bash
-./install.sh
+git clone https://github.com/md-thomas/fmlink.git ~/Projects/fmlink
+~/Projects/fmlink/web/install.sh
 ```
 
 Then do steps 5 and 6 (they need the radio connected), log out and back
@@ -59,29 +59,28 @@ matters on a Pi). `alsa-utils` provides `arecord`/`aplay` and `alsamixer`.
 
 ## 2. Get the code
 
-The three repos live side by side; the web interface finds the other two
-as its neighbours.
+Two repos, side by side:
 
 ```bash
 mkdir -p ~/Projects && cd ~/Projects
 git clone https://github.com/md-thomas/fmlink.git
 git clone https://github.com/md-thomas/ota_sim.git
-git clone https://github.com/md-thomas/fmlink_web.git
 ```
 
-| Repo | What it is |
+| Where | What it is |
 |---|---|
-| `fmlink` | The modem, link layer, station (`ota_station.py`), KISS TNC and radio tools |
-| `ota_sim` | The over-the-air simulator; the web interface needs it present even on a radio |
-| `fmlink_web` | This repo: the browser interface for one station |
+| `fmlink/` | The modem, link layer, station (`ota_station.py`), KISS TNC and radio tools |
+| `fmlink/web/` | The browser interface for one station (this guide's `run.sh`, `install.sh`) |
+| `fmlink/ui/` | A desktop app, for the simulator only |
+| `ota_sim/` | The over-the-air simulator; the web interface needs it present even on a radio |
 
-Elsewhere than `~/Projects/<repo>`? Set `FMLINK_SRC` and `OTA_SIM_SRC` to
-the checkouts' paths.
+`ota_sim` somewhere other than next to `fmlink`? Set `OTA_SIM_SRC` to its
+path.
 
 ## 3. The Python environment
 
 ```bash
-cd ~/Projects/fmlink_web
+cd ~/Projects/fmlink/web
 python3 -m venv --system-site-packages .venv   # reuses numpy/scipy/pyserial
 .venv/bin/pip install -e '.[test]'
 ```
@@ -153,7 +152,7 @@ hisses, then run:
 and turn the radio's volume until it says the level is good (hiss around
 -15 dBFS). The details (Digirig AGC, transmit level, the mixer settings)
 are in
-[RADIO_SETUP.md](https://github.com/md-thomas/fmlink/blob/main/RADIO_SETUP.md#audio-setup-and-leveling).
+[RADIO_SETUP.md](RADIO_SETUP.md#audio-setup-and-leveling).
 
 ## 7. Set this station's defaults (optional)
 
@@ -161,7 +160,7 @@ So a plain `./run.sh` (or a restart) always starts this station the same
 way, without retyping its arguments every time:
 
 ```bash
-cd ~/Projects/fmlink_web
+cd ~/Projects/fmlink/web
 cp station.env.example station.env
 ```
 
@@ -191,7 +190,7 @@ Use your own callsign for `--station-id` and the other station's for
 `--dst`; the other station runs the same command with the two swapped.
 Then open `http://<this computer's name or address>:8080` from any
 browser on the network. Ctrl-C stops it. `./run.sh --help` lists every
-option; see the [README](README.md) for the API and more.
+option; see [web/README.md](web/README.md) for the API and more.
 
 **Anyone on your network can open the page and transmit** - there's no
 password. Add `--host 127.0.0.1` to keep it to this computer.
@@ -204,6 +203,7 @@ running `./run.sh`. Needs step 7 (`station.env`) done first - the
 service runs a bare `./run.sh`, with no arguments of its own:
 
 ```bash
+cd ~/Projects/fmlink/web
 mkdir -p ~/.config/systemd/user
 sed "s#%INSTALL_DIR%#$(pwd)#" systemd/fmlink-station.service.example \
     > ~/.config/systemd/user/fmlink-station.service
@@ -224,8 +224,8 @@ terminals:
 
 ```bash
 cd ~/Projects/ota_sim && python3 -m ota_sim.simulator --channel fm --port mic
-cd ~/Projects/fmlink_web && ./run.sh --station-id TEST-1 --dst TEST-2 --sim-host 127.0.0.1
-cd ~/Projects/fmlink_web && ./run.sh --station-id TEST-2 --dst TEST-1 --sim-host 127.0.0.1 --port 8081
+cd ~/Projects/fmlink/web && ./run.sh --station-id TEST-1 --dst TEST-2 --sim-host 127.0.0.1
+cd ~/Projects/fmlink/web && ./run.sh --station-id TEST-2 --dst TEST-1 --sim-host 127.0.0.1 --port 8081
 ```
 
 Open `http://localhost:8080` and `http://localhost:8081`, and send a
@@ -235,9 +235,9 @@ systemd service first if it's running: it uses port 8080.)
 
 ## Other ways to run it
 
-- **Without the web page:** `ota_station.py` in `fmlink` is the same
-  station in a terminal, with typed commands. Only needs steps 1, 2
-  (`fmlink` alone), 4, 5 and 6:
+- **Without the web page:** `ota_station.py` is the same station in a
+  terminal, with typed commands. Only needs steps 1, 2 (`fmlink` alone), 4,
+  5 and 6:
 
   ```bash
   cd ~/Projects/fmlink
@@ -245,17 +245,16 @@ systemd service first if it's running: it uses port 8080.)
   ```
 
 - **As a KISS TNC for Winlink (Pat):** see
-  [RADIO_SETUP.md](https://github.com/md-thomas/fmlink/blob/main/RADIO_SETUP.md#winlink-peer-to-peer-pat-over-fmlink)
+  [RADIO_SETUP.md](RADIO_SETUP.md#winlink-peer-to-peer-pat-over-fmlink)
   for the AX.25 setup.
-- **Desktop app (simulator only):**
-  [fmlink_ui](https://github.com/md-thomas/fmlink_ui).
+- **Desktop app (simulator only):** see [ui/README.md](ui/README.md).
 
 ## Updating
 
 ```bash
 cd ~/Projects
-for r in fmlink ota_sim fmlink_web; do git -C $r pull; done
-cd fmlink_web && ./install.sh      # or just: .venv/bin/pip install -e '.[test]'
+for r in fmlink ota_sim; do git -C $r pull; done
+fmlink/web/install.sh      # or just: cd fmlink/web && .venv/bin/pip install -e '.[test]'
 ```
 
 Then restart the station (`systemctl --user restart fmlink-station`, or
@@ -267,7 +266,7 @@ The test suites take a couple of minutes (about 2.5 on a Pi 5):
 
 ```bash
 cd ~/Projects/fmlink && python3 -m unittest discover -s tests -q
-cd ~/Projects/fmlink_web && .venv/bin/python -m unittest discover -s tests -q
+cd ~/Projects/fmlink/web && .venv/bin/python -m unittest discover -s tests -q
 ```
 
 ## Troubleshooting
@@ -275,12 +274,12 @@ cd ~/Projects/fmlink_web && .venv/bin/python -m unittest discover -s tests -q
 | Symptom | Cause and fix |
 |---|---|
 | `./run.sh`: `no venv at .../.venv` | Step 3 wasn't done in this folder. If you moved or renamed the folder, delete `.venv` and redo step 3: a venv doesn't survive a move. |
-| `expected .../ota_sim to exist` | `ota_sim` isn't next to `fmlink_web` (step 2), or set `OTA_SIM_SRC`. |
+| `expected .../ota_sim to exist` | `ota_sim` isn't next to `fmlink` (step 2), or set `OTA_SIM_SRC`. |
 | `No module named 'ota_sim'` when starting the simulator | Start it from inside `~/Projects/ota_sim` (step 10). |
-| The page never updates live / websocket errors | An old uvicorn. Rerun `.venv/bin/pip install -e '.[test]'` in `fmlink_web`. |
+| The page never updates live / websocket errors | An old uvicorn. Rerun `.venv/bin/pip install -e '.[test]'` in `fmlink/web`. |
 | The station runs but never transmits | Step 4 for your interface, then log out and back in. `./interface_test.py ptt` shows whether it keys. |
 | A TOADs radio stays keyed after the station was killed | A GPIO pin stays set if the program dies mid-transmit. `./interface_test.py release`, start the station again, or unplug the interface. |
 | `./radio_stations.py` finds nothing | Replug the interface; check `lsusb` lists it. |
-| Messages don't get through | Almost always levels: redo step 6, then see [RADIO_SETUP.md](https://github.com/md-thomas/fmlink/blob/main/RADIO_SETUP.md#troubleshooting). |
+| Messages don't get through | Almost always levels: redo step 6, then see [RADIO_SETUP.md](RADIO_SETUP.md#troubleshooting). |
 | Can't open the page from another computer | Use the computer's address, not `localhost`; check a firewall allows port 8080; don't use `--host 127.0.0.1`. |
 | The service fails with an ALSA permission error, but `./run.sh` by hand works | This account gets its `/dev/snd` access from the logged-in desktop session rather than the `audio` group: `sudo usermod -aG audio $USER`, then log out and back in (or reboot). |

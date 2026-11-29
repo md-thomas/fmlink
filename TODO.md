@@ -9,6 +9,12 @@ genuinely still open right now in one place, per
 `tasklist.txt` disagree, `tasklist.txt` is authoritative — it's updated
 far more frequently and carries the full reasoning behind each item.
 
+**One repo (2026-11-29):** fmlink_web and fmlink_ui moved in, with their
+history, as `web/` and `ui/`; the setup guide is now
+[GettingStarted.md](GettingStarted.md) at the top. `ota_sim` stays its own
+repo, next to this one. Older notes below still say `fmlink_web` /
+`fmlink_ui` for what is now `web/` / `ui/`.
+
 ## Where we are (2026-10-09)
 
 **Stopped here for the night (2026-10-09).** All repos on current `main` on
