@@ -3,7 +3,8 @@
 *(Formerly OpenWave - renamed 2026-10-25.)*
 
 **Setting up a station on a new computer?** Start with
-[INSTALL.md](INSTALL.md).
+[GettingStarted.md](https://github.com/md-thomas/fmlink_web/blob/main/GettingStarted.md)
+in fmlink_web (its `install.sh` does most of it).
 
 This file explains what's actually in this repo and how the pieces fit
 together. FMlink is a link-layer/framing protocol (header, CRC, ACK,
